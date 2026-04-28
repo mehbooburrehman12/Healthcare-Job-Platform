@@ -1,0 +1,155 @@
+name: Run E2E and Deployments
+
+on:
+  push:
+    branches: [staging, production]
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      accounts_ui: ${{ steps.filter.outputs.accounts_ui }}
+      recruiter_dashboard_ui: ${{ steps.filter.outputs.recruiter_dashboard_ui }}
+      recruiter_portal_ui: ${{ steps.filter.outputs.recruiter_portal_ui }}
+      seeker_portal_ui: ${{ steps.filter.outputs.seeker_portal_ui }}
+      cms_ui: ${{ steps.filter.outputs.cms_ui }}
+      infra: ${{ steps.filter.outputs.infra }}
+      shared_infra: ${{ steps.filter.outputs.shared_infra }}
+      e2e_tests: ${{ steps.filter.outputs.e2e_tests }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # This may save additional git fetch roundtrip if
+          # merge-base is found within latest 20 commits
+          fetch-depth: 20
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          ref: staging
+          filters: |
+            backend:
+              - 'server/**'
+              - '.github/workflows/deploy-backend.yml'
+            accounts_ui:
+              - 'apps/accounts/**'
+              - '.github/workflows/deploy-accounts-ui.yml'
+            recruiter_dashboard_ui:
+              - 'apps/recruiter-dashboard/**'
+              - '.github/workflows/deploy-recruiter-dashboard-ui.yml'
+            recruiter_portal_ui:
+              - 'apps/recruiter-portal-core/**'
+              - '.github/workflows/deploy-recruiter-portal-core-ui.yml'
+            seeker_portal_ui:
+              - 'apps/seeker-portal/**'
+              - '.github/workflows/deploy-seeker-portal-ui.yml'
+            cms_ui:
+              - 'apps/cms/**'
+              - '.github/workflows/deploy-cms-ui.yml'
+            e2e_tests:
+              - '.github/workflows/e2e-tests.yml'
+              - 'e2e/**'
+            infra:
+              - 'infrastructure/production/**'
+              - 'infrastructure/staging/**'
+              - 'infrastructure/modules/**'
+              - '.github/workflows/apply-infrastructure.yml'
+            shared_infra:
+              - 'infrastructure/shared/**'
+              - '.github/workflows/apply-shared-infrastructure.yml'
+
+  deploy-backend:
+    uses: ./.github/workflows/deploy-backend.yml
+    with:
+      run-deploy: ${{ needs.changes.outputs.backend == 'true' }}
+    secrets: inherit
+    needs:
+      - changes
+      - deploy-shared-infra
+      - deploy-infra
+
+  deploy-cms-ui:
+    uses: ./.github/workflows/deploy-cms-ui.yml
+    with:
+      run-deploy: ${{ needs.changes.outputs.cms_ui == 'true' }}
+    secrets: inherit
+    needs:
+      - changes
+      - deploy-backend
+      - deploy-shared-infra
+      - deploy-infra
+
+  deploy-accounts-ui:
+    uses: ./.github/workflows/deploy-accounts-ui.yml
+    with:
+      run-deploy: ${{ needs.changes.outputs.accounts_ui == 'true' }}
+    secrets: inherit
+    needs:
+      - changes
+      - deploy-backend
+      - deploy-shared-infra
+      - deploy-infra
+
+  deploy-recruiter-dashboard-ui:
+    uses: ./.github/workflows/deploy-recruiter-dashboard-ui.yml
+    with:
+      run-deploy: ${{ needs.changes.outputs.recruiter_dashboard_ui == 'true' }}
+    secrets: inherit
+    needs:
+      - changes
+      - deploy-backend
+      - deploy-shared-infra
+      - deploy-infra
+
+  deploy-recruiter-portal-ui:
+    uses: ./.github/workflows/deploy-recruiter-portal-core-ui.yml
+    with:
+      run-deploy: ${{ needs.changes.outputs.recruiter_portal_ui == 'true' }}
+    secrets: inherit
+    needs:
+      - changes
+      - deploy-backend
+      - deploy-shared-infra
+      - deploy-infra
+
+  deploy-seeker-portal-ui:
+    uses: ./.github/workflows/deploy-seeker-portal-ui.yml
+    with:
+      run-deploy: ${{ needs.changes.outputs.seeker_portal_ui == 'true' }}
+    secrets: inherit
+    needs:
+      - changes
+      - deploy-backend
+      - deploy-shared-infra
+      - deploy-infra
+      - deploy-cms-ui
+
+  deploy-shared-infra:
+    uses: ./.github/workflows/apply-shared-infrastructure.yml
+    with:
+      run-deploy: ${{ needs.changes.outputs.shared_infra == 'true' }}
+    secrets: inherit
+    needs: changes
+  deploy-infra:
+    uses: ./.github/workflows/apply-infrastructure.yml
+    with:
+      run-deploy: ${{ needs.changes.outputs.infra == 'true' }}
+    secrets: inherit
+    needs:
+      - changes
+      - deploy-shared-infra
+
+  e2e-tests:
+    if: ${{ github.ref == 'refs/heads/staging' && (needs.changes.outputs.backend == 'true' || needs.changes.outputs.accounts_ui == 'true' || needs.changes.outputs.recruiter_dashboard_ui == 'true' || needs.changes.outputs.recruiter_portal_ui == 'true' || needs.changes.outputs.seeker_portal_ui == 'true' || needs.changes.outputs.shared_infra == 'true' || needs.changes.outputs.infra == 'true' || needs.changes.outputs.e2e_tests == 'true') }}
+    needs:
+      - changes
+      - deploy-backend
+      - deploy-accounts-ui
+      - deploy-recruiter-dashboard-ui
+      - deploy-recruiter-portal-ui
+      - deploy-seeker-portal-ui
+      - deploy-cms-ui
+      - deploy-shared-infra
+      - deploy-infra
+    uses: ./.github/workflows/e2e-tests.yml
+    secrets: inherit

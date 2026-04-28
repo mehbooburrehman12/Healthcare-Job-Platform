@@ -1,0 +1,214 @@
+name: E2E Tests
+on:
+  workflow_call:
+
+env:
+  COMPOSE_BAKE: true
+  GOOGLE_CLIENT_ID: ${{ secrets.TEST_GOOGLE_OAUTH_CLIENT_ID }}
+  GOOGLE_CLIENT_SECRET: ${{ secrets.TEST_GOOGLE_OAUTH_CLIENT_SECRET }}
+  SEEKER_PORTAL_UI_SENTRY_DSN: ${{secrets.SEEKER_PORTAL_SENTRY_DSN}}
+  RECRUITER_PORTAL_UI_SENTRY_DSN: ${{secrets.RECRUITER_PORTAL_UI_SENTRY_DSN}}
+  ACCOUNTS_UI_SENTRY_DSN: ${{secrets.ACCOUNTS_SENTRY_DSN}}
+  SERVER_SENTRY_DSN: ${{secrets.SERVER_SENTRY_DSN}}
+  # repo-level and non-env-specific secrets/vars
+  AWS_ACCESS_KEY_ID: ${{ secrets.DEPLOYMENT_AWS_ACCESS_KEY_ID }}
+  AWS_SECRET_ACCESS_KEY: ${{ secrets.DEPLOYMENT_AWS_SECRET_ACCESS_KEY }}
+
+concurrency:
+  group: e2e-tests-${{ github.ref_name == 'production' && 'production' || 'staging' }} # Ensures only one run of this workflow at a time
+  cancel-in-progress: false
+
+jobs:
+  setup-infrastructure:
+    environment: staging
+    name: Set up Infrastructure
+    runs-on: ubuntu-latest
+    outputs:
+      label: ${{ steps.start-ec2-runner.outputs.label }}
+      ec2-instance-id: ${{ steps.start-ec2-runner.outputs.ec2-instance-id }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # Configure AWS CLI
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ env.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ env.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Invoke Staging Setup Lambda
+        run: |
+          aws lambda invoke \
+            --function-name ${{ vars.STAGING_ENVIRONMENT_SETUP_LAMBDA_FUNCTION_ARN }} \
+            --payload '{}' \
+            --cli-binary-format raw-in-base64-out \
+            response.json
+      # Start instances for testing (updated to explicitly set min/max for reliability)
+      - name: Start instances for testing
+        run: |
+          echo "Starting instances..."
+          aws autoscaling update-auto-scaling-group \
+            --auto-scaling-group-name ${{ vars.AWS_ASG_NAME }} \
+            --min-size 0 \
+            --max-size 1$(: Or higher if you need more than 1 instance) \
+            --desired-capacity 1
+
+          aws ecs update-service \
+            --cluster ${{ vars.AWS_BACKEND_ECS_CLUSTER }} \
+            --service ${{ vars.AWS_BACKEND_ECS_SERVICE }} \
+            --desired-count 1
+
+          echo "Waiting for service to be ready..."
+          aws ecs wait services-stable \
+            --cluster ${{ vars.AWS_BACKEND_ECS_CLUSTER }} \
+            --services ${{ vars.AWS_BACKEND_ECS_SERVICE }}
+
+      - name: Start EC2 runner
+        id: start-ec2-runner
+        uses: machulav/ec2-github-runner@v2.4.2
+        with:
+          mode: start
+          github-token: ${{ secrets.PA_TOKEN_GITHUB }}
+          ec2-image-id: ${{ vars.AWS_PLAYWRIGHT_AMI_ID }}
+          ec2-instance-type: ${{ vars.ACTIONS_RUNNER_INSTANCE_TYPE }}
+          subnet-id: ${{ vars.ACTIONS_RUNNER_SUBNET_ID }}
+          security-group-id: ${{ vars.ACTIONS_RUNNER_SECURITY_GROUP_ID }}
+          iam-role-name: ${{ vars.ACTIONS_RUNNER_INSTANCE_PROFILE_NAME }}
+          aws-resource-tags: > # optional, requires additional permissions
+            [
+              {"Key": "Name", "Value": "ec2-github-runner"},
+              {"Key": "GitHubRepository", "Value": "${{ github.repository }}"}
+            ]
+          block-device-mappings: > # optional, to customize EBS volumes
+            [
+              {"DeviceName": "/dev/sda1", "Ebs": {"VolumeSize": 50, "VolumeType": "gp3"}}
+            ]
+
+  test-e2e:
+    environment: staging
+    name: "Test on ${{ matrix.project }}"
+    # name: 'Test on ${{ matrix.project }} (${{ matrix.shard }}/4)'
+    needs: setup-infrastructure
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [chromium]
+        # project: [chromium, firefox, webkit]
+        # shard: [1, 2, 3, 4]
+    runs-on: ${{ needs.setup-infrastructure.outputs.label }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm --filter e2e install --frozen-lockfile
+
+      - name: Run Playwright tests
+        run: pnpm --filter e2e run test --trace=on --project=${{ matrix.project }} --workers=2
+        # run: pnpm --filter e2e run test --trace=on --project=${{ matrix.project }} --shard=${{ matrix.shard }}/4 --workers=2
+        working-directory: e2e
+        env:
+          CI: true
+          DEBUG: pw:browser
+          API_BASE_URL: ${{ vars.SST_API_URL }}
+          ACCOUNTS_UI_BASE_URL: ${{ vars.SST_ACCOUNTS_BASE_URL }}
+          SEEKER_PORTAL_BASE_URL: ${{ vars.SST_SEEKER_PORTAL_BASE_URL }}
+          RP_ID: ${{ vars.PUBLIC_ROOT_DOMAIN }}
+          ENVIRONMENT: staging
+          BASIC_AUTH_USERNAME: ${{ secrets.BASIC_AUTH_USERNAME }}
+          BASIC_AUTH_PASSWORD: ${{ secrets.BASIC_AUTH_PASSWORD }}
+          # PLAYWRIGHT_SHARD: ${{ matrix.shard }}
+          PLAYWRIGHT_BROWSERS_PATH: /usr/local/share/pw-browsers
+
+      - name: Upload Playwright Report and Traces
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report-${{ matrix.project }}
+          # name: playwright-report-${{ matrix.project }}-${{ matrix.shard }}
+          path: |
+            e2e/playwright-report/
+            e2e/test-results/**/*.zip
+          retention-days: 30
+
+  cleanup-infrastructure:
+    environment: staging
+    name: Cleanup Infrastructure
+    needs:
+      - test-e2e
+      - setup-infrastructure
+    runs-on: ubuntu-latest
+    if: always()
+    steps:
+      - uses: actions/checkout@v4
+
+      # Configure AWS CLI
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ env.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ env.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Stop EC2 runner
+        uses: machulav/ec2-github-runner@v2.4.2
+        with:
+          mode: stop
+          github-token: ${{ secrets.PA_TOKEN_GITHUB }}
+          label: ${{ needs.setup-infrastructure.outputs.label }}
+          ec2-instance-id: ${{ needs.setup-infrastructure.outputs.ec2-instance-id }}
+
+      - name: Invoke Staging Teardown Lambda
+        run: |
+          aws lambda invoke \
+            --function-name ${{ vars.STAGING_ENVIRONMENT_TEARDOWN_LAMBDA_FUNCTION_ARN }} \
+            --payload '{}' \
+            --cli-binary-format raw-in-base64-out \
+            response.json
+
+      # Stop instances after testing (updated for reliability: scale ECS first, wait, then ASG with min/max)
+      - name: Stop instances after testing
+        run: |
+          echo "Stopping instances..."
+
+          aws ecs update-service \
+            --cluster ${{ vars.AWS_BACKEND_ECS_CLUSTER }} \
+            --service ${{ vars.AWS_BACKEND_ECS_SERVICE }} \
+            --desired-count 0
+
+          echo "Waiting for ECS service to stabilize (tasks to stop)..."
+          aws ecs wait services-stable \
+            --cluster ${{ vars.AWS_BACKEND_ECS_CLUSTER }} \
+            --services ${{ vars.AWS_BACKEND_ECS_SERVICE }}
+
+          aws autoscaling update-auto-scaling-group \
+            --auto-scaling-group-name ${{ vars.AWS_ASG_NAME }} \
+            --min-size 0 \
+            --max-size 0$(: Prevents accidental scale-up post-cleanup; reset in setup if needed) \
+            --desired-capacity 0
+
+          echo "Waiting for ASG to scale down to 0 instances..."
+          timeout=600  # 10-minute timeout to avoid infinite loop
+          start_time=$(date +%s)
+          while true; do
+            current_time=$(date +%s)
+            if [ $((current_time - start_time)) -ge $timeout ]; then
+              echo "Timeout: ASG did not scale down within $timeout seconds."
+              exit 1
+            fi
+            count=$(aws autoscaling describe-auto-scaling-groups \
+              --auto-scaling-group-names ${{ vars.AWS_ASG_NAME }} \
+              --query "AutoScalingGroups[0].Instances | length(@)")
+            if [ "$count" -eq 0 ]; then
+              echo "ASG successfully scaled down to 0 instances."
+              break
+            fi
+            echo "Current instance count: $count. Waiting..."
+            sleep 30
+          done
+
+          echo "✅ Cleanup complete - AWS has terminated instances"

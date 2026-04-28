@@ -1,0 +1,31 @@
+name: medical_jobs
+root: ./
+
+windows:
+  - server:
+      - cd server
+      - uv run -m scripts.run_server
+  - persist_server:
+      - cd server
+      - uv run -m scripts.run_persist_server
+
+  - seeker_portal:
+      - pnpm --filter seeker-portal dev
+
+  - recruiter_portal_core:
+      - pnpm --filter recruiter-portal-core dev
+
+  - recruiter_dashboard:
+      - pnpm --filter recruiter-dashboard dev
+
+  - accounts:
+      - pnpm --filter accounts dev
+
+  - cms:
+      - pnpm --filter cms dev
+
+  - relay-compiler:
+      - relay-compiler --watch
+
+  - docker:
+      - docker compose up

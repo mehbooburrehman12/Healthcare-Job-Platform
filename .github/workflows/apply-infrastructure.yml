@@ -1,0 +1,137 @@
+name: Plan and Apply Terraform Changes
+
+on:
+  workflow_call:
+    inputs:
+      run-deploy:
+        required: true
+        type: boolean
+
+  pull_request:
+    branches:
+      - production
+      - staging
+    paths:
+      - "infrastructure/production/**"
+      - "infrastructure/staging/**"
+      - "infrastructure/modules/**"
+      - ".github/workflows/apply-infrastructure.yml"
+
+env:
+  AWS_ACCESS_KEY_ID: ${{ secrets.TERRAFORM_AWS_ACCESS_KEY_ID }}
+  AWS_SECRET_ACCESS_KEY: ${{ secrets.TERRAFORM_AWS_SECRET_ACCESS_KEY }}
+  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+  GITHUB_TOKEN: ${{ secrets.PA_TOKEN_GITHUB }}
+  MONGODB_ATLAS_PRIVATE_KEY: ${{ secrets.MONGODB_ATLAS_PRIVATE_KEY }}
+  MONGODB_ATLAS_PUBLIC_KEY: ${{ secrets.MONGODB_ATLAS_PUBLIC_KEY }}
+  SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+  REDISCLOUD_SECRET_KEY: ${{ secrets.REDISCLOUD_SECRET_KEY }}
+  REDISCLOUD_ACCESS_KEY: ${{ secrets.REDISCLOUD_ACCESS_KEY }}
+  TF_VAR_cloudflare_account_id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+  TF_VAR_google_oauth_client_id: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
+  TF_VAR_google_oauth_client_secret: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
+  TF_VAR_mongodb_atlas_org_id: ${{vars.MONGODB_ATLAS_ORG_ID}}
+  TF_VAR_whatsapp_access_token: ${{ secrets.WHATSAPP_ACCESS_TOKEN }}
+  TF_VAR_whatsapp_phone_number_id: ${{ vars.WHATSAPP_PHONE_NUMBER_ID }}
+  TF_VAR_two_factor_in_api_key: ${{ secrets.TWO_FACTOR_IN_API_KEY }}
+  TF_VAR_posthog_api_key: ${{ secrets.POSTHOG_API_KEY }}
+  TF_VAR_server_posthog_api_host: ${{ vars.POSTHOG_HOST }}
+  TF_VAR_google_indexing_service_account_json: ${{ secrets.GOOGLE_INDEXING_SERVICE_ACCOUNT_JSON }}
+  TF_VAR_bing_indexnow_api_key: ${{ secrets.BING_INDEXNOW_API_KEY }}
+  TF_VAR_facebook_app_id: ${{ vars.FACEBOOK_APP_ID }}
+  TF_VAR_facebook_app_secret: ${{ secrets.FACEBOOK_APP_SECRET }}
+  TF_VAR_facebook_jobs_access_token: ${{ secrets.FACEBOOK_JOBS_ACCESS_TOKEN }}
+  TF_VAR_facebook_page_id: ${{ vars.FACEBOOK_PAGE_ID }}
+
+concurrency:
+  group: deploy-infrastructure-${{ github.ref_name == 'production' && 'production' || 'staging' }} # Ensures only one run of this workflow at a time
+  cancel-in-progress: false # Waits instead of cancelling previous runs
+
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        if: ${{ (github.event_name == 'pull_request') || (github.event_name == 'workflow_call' && inputs.run-deploy) }}
+        uses: actions/checkout@v5
+
+      - name: Set env
+        if: ${{ (github.event_name == 'pull_request') || (github.event_name == 'workflow_call' && inputs.run-deploy) }}
+        id: env
+        run: |
+          if [[ "${GITHUB_REF_NAME}" == "production" ]]; then
+            echo "dir=production" >> $GITHUB_OUTPUT
+          elif [[ "${GITHUB_REF_NAME}" == "staging" ]]; then
+            echo "dir=staging" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Set up Docker Buildx
+        if: ${{ (github.event_name == 'pull_request') || (github.event_name == 'workflow_call' && inputs.run-deploy) }}
+        uses: docker/setup-buildx-action@v3
+
+      - name: Set up Terraform
+        if: ${{ (github.event_name == 'pull_request') || (github.event_name == 'workflow_call' && inputs.run-deploy) }}
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.12.1
+
+      - name: Terraform Init
+        if: ${{ (github.event_name == 'pull_request') || (github.event_name == 'workflow_call' && inputs.run-deploy) }}
+        id: init
+        working-directory: ./infrastructure/${{ steps.env.outputs.dir }}
+        run: terraform init -backend-config="bucket=${{vars.TERRAFORM_AWS_BACKEND_BUCKET_NAME}}" -backend-config="region=${{vars.TERRAFORM_AWS_REGION}}"
+
+      - name: Terraform Format
+        if: ${{ (github.event_name == 'pull_request') || (github.event_name == 'workflow_call' && inputs.run-deploy) }}
+        id: fmt
+        working-directory: ./infrastructure/${{ steps.env.outputs.dir }}
+        run: terraform fmt -check
+
+      - name: Terraform Validate
+        if: ${{ (github.event_name == 'pull_request') || (github.event_name == 'workflow_call' && inputs.run-deploy) }}
+        id: validate
+        working-directory: ./infrastructure/${{ steps.env.outputs.dir }}
+        run: terraform validate
+
+      - name: Terraform Plan
+        if: ${{ (github.event_name == 'pull_request') || (github.event_name == 'workflow_call' && inputs.run-deploy) }}
+        id: plan
+        run: terraform plan -no-color -input=false
+        continue-on-error: true
+
+      - uses: actions/github-script@v7
+        if: ${{ (github.event_name == 'pull_request') || (github.event_name == 'workflow_call' && inputs.run-deploy) }}
+        env:
+          PLAN: "terraform\n${{ steps.plan.outputs.stdout }}"
+        with:
+          script: |
+            const output = `#### Terraform Format and Style 🖌\`${{ steps.fmt.outcome }}\`
+            #### Terraform Initialization ⚙️\`${{ steps.init.outcome }}\`
+            #### Terraform Validation 🤖\`${{ steps.validate.outcome }}\`
+            #### Terraform Plan 📖\`${{ steps.plan.outcome }}\`
+
+            <details><summary>Show Plan</summary>
+
+            \`\`\`\n
+            ${process.env.PLAN}
+            \`\`\`
+
+            </details>
+            *Pushed by: @${{ github.actor }}, Action: \`${{ github.event_name }}\`*`;
+
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: output
+            })
+
+      - name: Terraform Plan Status
+        if: ${{ (github.event_name == 'pull_request') || (github.event_name == 'workflow_call' && inputs.run-deploy) && steps.plan.outcome == 'failure' }}
+        run: exit 1
+
+      - name: Terraform Apply
+        if: ${{ (github.event_name == 'pull_request') || (github.event_name == 'workflow_call' && inputs.run-deploy) }}
+        run: terraform apply -auto-approve -no-color
+        working-directory: ./infrastructure/${{ steps.env.outputs.dir }}

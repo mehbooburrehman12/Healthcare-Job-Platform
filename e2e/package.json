@@ -1,0 +1,29 @@
+{
+	"name": "e2e",
+	"version": "1.0.0",
+	"description": "",
+	"main": "index.js",
+	"scripts": {
+		"test": "NODE_OPTIONS=--use-system-ca npx playwright test"
+	},
+	"keywords": [],
+	"author": "",
+	"license": "ISC",
+	"packageManager": "pnpm@10.11.0",
+	"devDependencies": {
+		"@biomejs/biome": "2.2.4",
+		"@types/node": "24.5.2",
+		"baseline-browser-mapping": "^2.8.32",
+		"typescript": "5.9.2"
+	},
+	"dependencies": {
+		"@playwright/test": "1.57.0",
+		"@t3-oss/env-core": "0.13.8",
+		"dotenv": "17.2.2",
+		"jimp": "1.6.0",
+		"otplib": "12.0.1",
+		"qrcode-reader": "1.0.4",
+		"typed-rest-client": "2.1.0",
+		"zod": "4.1.11"
+	}
+}
