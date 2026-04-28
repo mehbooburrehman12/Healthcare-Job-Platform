@@ -2528,7 +2528,7 @@ requires-dist = [
     { name = "tenacity", specifier = "==9.1.2" },
     { name = "tesserocr", specifier = "==2.9.1" },
     { name = "types-aioboto3", extras = ["essential"], specifier = "==15.0.0" },
-    { name = "types-aiobotocore-bedrock-runtime", specifier = "==2.25.0" },
+    { name = "types-aiobotocore-bedrock-runtime", specifier = "==3.5.0" },
     { name = "types-aiobotocore-geo-places", specifier = "==2.24.1" },
     { name = "types-aiobotocore-location", specifier = "==2.25.0" },
     { name = "types-aiobotocore-ses", specifier = "==2.25.0" },
@@ -2871,11 +2871,11 @@ wheels = [
 
 [[package]]
 name = "types-aiobotocore-bedrock-runtime"
-version = "2.25.0"
+version = "3.5.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/d6/86/3cf9b03a8383fa1fcea777fe61a1b9390d8d7bd256f28ab40acbc7b18d31/types_aiobotocore_bedrock_runtime-2.25.0.tar.gz", hash = "sha256:53242f38c064f47a3ec4c9a16fa471b3fe9f25c4f7211a692cba7a5f9a8d38fe", size = 28584, upload-time = "2025-10-11T01:25:20.65Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/66/81/7f4535fb1bb2a5d9e41eb027cf239adb9ea8a2ab634cdb49459f87397cac/types_aiobotocore_bedrock_runtime-3.5.0.tar.gz", hash = "sha256:0a8b142cd2abe5cf6656bd80522620db7976c40c565ea85231e92891a9995a32", size = 30064, upload-time = "2026-04-22T02:49:35.458Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/7a/6f/64b3ee7816752a8d886066de60dc6e48d36f48af43ebad9f2935abdecd8e/types_aiobotocore_bedrock_runtime-2.25.0-py3-none-any.whl", hash = "sha256:301306d2cf1e7d0cda33f92a1e056c7f09615ef00c0aceb6e53d6eda8023e39a", size = 34704, upload-time = "2025-10-11T01:25:19.446Z" },
+    { url = "https://files.pythonhosted.org/packages/77/2c/e03c2738430fc8c80add979e014919c099edc5d39f690b47e1b5855da3b4/types_aiobotocore_bedrock_runtime-3.5.0-py3-none-any.whl", hash = "sha256:057e8b047a74388d6fd1d146bc27327e93cf2d2701b67c8d2e938226a9170f13", size = 36708, upload-time = "2026-04-22T02:49:33.198Z" },
 ]
 
 [[package]]
