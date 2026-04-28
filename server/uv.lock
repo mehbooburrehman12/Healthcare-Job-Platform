@@ -2530,7 +2530,7 @@ requires-dist = [
     { name = "types-aioboto3", extras = ["essential"], specifier = "==15.0.0" },
     { name = "types-aiobotocore-bedrock-runtime", specifier = "==2.25.0" },
     { name = "types-aiobotocore-geo-places", specifier = "==2.24.1" },
-    { name = "types-aiobotocore-location", specifier = "==2.25.0" },
+    { name = "types-aiobotocore-location", specifier = "==3.5.0" },
     { name = "types-aiobotocore-ses", specifier = "==2.25.0" },
     { name = "types-aiobotocore-textract", specifier = "==2.25.0" },
     { name = "typing-extensions", specifier = "==4.14.1" },
@@ -2925,11 +2925,11 @@ wheels = [
 
 [[package]]
 name = "types-aiobotocore-location"
-version = "2.25.0"
+version = "3.5.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/e5/be/3c264e790c0edf945c97cc107964c0d678244f8e64ee9c5a0f9a23b68259/types_aiobotocore_location-2.25.0.tar.gz", hash = "sha256:970ba56e7dd8f4c7938400e56cc1695802a1bb3b5348c1bda1ea1f1c675a1884", size = 36425, upload-time = "2025-10-11T01:30:22.821Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ce/80/5371270076ce066ffb107a8e8de57406198ae368bcbb0407ea19ea2f51cf/types_aiobotocore_location-3.5.0.tar.gz", hash = "sha256:3a186e64f8874fe922c08bdd070e19e1a9b0bf97d8377e58128e1783366ac931", size = 35221, upload-time = "2026-04-22T02:53:58.685Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/2a/89/6e50426f1479dec96cfd09301d1edd6a3ba9765c7cb249ec0bb77fe08443/types_aiobotocore_location-2.25.0-py3-none-any.whl", hash = "sha256:cb3e7e430f2cbed1718416174982339768d82c87ad8eba061a4c33a113e64267", size = 41151, upload-time = "2025-10-11T01:30:21.079Z" },
+    { url = "https://files.pythonhosted.org/packages/11/7b/2c4d727dda8412a17fa6b04f76b897a3a24e8af8f09851319a3d5f7a23cb/types_aiobotocore_location-3.5.0-py3-none-any.whl", hash = "sha256:675bbe5fb2374436d3ea1a5521ad793895d470725254162d6d4d23a9b9de6e51", size = 40320, upload-time = "2026-04-22T02:53:57.388Z" },
 ]
 
 [[package]]
