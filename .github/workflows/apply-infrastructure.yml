@@ -68,7 +68,7 @@ jobs:
 
       - name: Set up Docker Buildx
         if: ${{ (github.event_name == 'pull_request') || (github.event_name == 'workflow_call' && inputs.run-deploy) }}
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
       - name: Set up Terraform
         if: ${{ (github.event_name == 'pull_request') || (github.event_name == 'workflow_call' && inputs.run-deploy) }}
