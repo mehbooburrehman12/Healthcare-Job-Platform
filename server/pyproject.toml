@@ -5,7 +5,7 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
-    "aioinject==1.10.0",
+    "aioinject==1.10.2",
     "asgi-correlation-id==4.3.4",
     "fastapi==0.118.3",
     "pydantic==2.12.0",

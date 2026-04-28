@@ -109,14 +109,14 @@ wheels = [
 
 [[package]]
 name = "aioinject"
-version = "1.10.0"
+version = "1.10.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/97/31/d61b7411ee94d40c8bb934607ca881c8922810b2145d0d193bd06dd179c0/aioinject-1.10.0.tar.gz", hash = "sha256:f095aac9b7b791696a14fce4b428c03ddc84994a93f084ac9860f512d21dd00e", size = 52396, upload-time = "2025-09-23T09:54:16.888Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/22/45/2d3145f2b07e1feeee68b2ed8cba6bcb52e54fd2278bfcdc902d09186e4e/aioinject-1.10.2.tar.gz", hash = "sha256:c28c551582c90929b8fb07fe8ffbd024cde49e22d7d078d3417d3fa5b76316bb", size = 52675, upload-time = "2025-11-18T15:36:09.52Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/a9/64/3a7641ecc2c20cc521ef1409176a274156e9fe1685ad1101d5be2040493e/aioinject-1.10.0-py3-none-any.whl", hash = "sha256:7f4775bead8e79e81d420f49ad7f529bcd9cff542499a5357f072983054f338b", size = 35700, upload-time = "2025-09-23T09:54:15.711Z" },
+    { url = "https://files.pythonhosted.org/packages/15/1b/2ce0d76a9d797fc28875418c0c8ce97070fb4eec930a4a1c0ecd8aae6cff/aioinject-1.10.2-py3-none-any.whl", hash = "sha256:5cba72e5fe6d686e0ae7525acb72d85506b2bebcb1be4e81a72b9274467167de", size = 35794, upload-time = "2025-11-18T15:36:08.701Z" },
 ]
 
 [[package]]
@@ -2482,7 +2482,7 @@ test = [
 [package.metadata]
 requires-dist = [
     { name = "aioboto3", specifier = "==15.2.0" },
-    { name = "aioinject", specifier = "==1.10.0" },
+    { name = "aioinject", specifier = "==1.10.2" },
     { name = "aiosmtplib", specifier = "==4.0.1" },
     { name = "asgi-correlation-id", specifier = "==4.3.4" },
     { name = "authlib", specifier = "==1.6.0" },
